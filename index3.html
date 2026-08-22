@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Satoshi Collector</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#f4f4f5;background:#09090b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#1c1917,#09090b 55%);min-height:100vh}
+main{max-width:900px;margin:auto;padding:24px}.card{background:#151518;border:1px solid #29292e;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 10px 35px #0005}
+h1{margin:0 0 5px;font-size:30px}.muted{color:#a1a1aa}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.stat{padding:18px;border-radius:14px;background:#0f0f12;border:1px solid #27272a}.num{font-size:28px;font-weight:800;margin-top:6px}
+button,a.btn{display:inline-block;border:0;border-radius:11px;padding:12px 15px;font-weight:700;text-decoration:none;cursor:pointer;background:#f59e0b;color:#18181b}
+button.secondary,a.secondary{background:#27272a;color:#fff}.danger{background:#7f1d1d!important;color:white}
+input{width:100%;padding:13px;border-radius:10px;border:1px solid #3f3f46;background:#09090b;color:#fff;margin:7px 0 12px}
+.row{display:flex;gap:9px;flex-wrap:wrap}.source{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid #27272a}
+.source:last-child{border-bottom:0}.ok{color:#86efac}.warn{color:#fbbf24}
+small{color:#71717a}.log{max-height:190px;overflow:auto;font-size:13px}.log div{padding:7px 0;border-bottom:1px solid #222}
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>⚡ Satoshi Collector</h1>
+    <div class="muted">Panel local para acumular y retirar satoshis mediante recompensas legítimas.</div>
+  </div>
+
+  <div class="grid">
+    <div class="stat"><div class="muted">Saldo registrado</div><div class="num" id="balance">0 sats</div></div>
+    <div class="stat"><div class="muted">Ganado hoy</div><div class="num" id="today">0 sats</div></div>
+    <div class="stat"><div class="muted">Sesiones</div><div class="num" id="sessions">0</div></div>
+  </div>
+
+  <div class="card">
+    <h2>⚙️ Configuración</h2>
+    <label>Tu dirección Lightning (opcional)</label>
+    <input id="lnaddr" placeholder="ejemplo@wallet.com">
+    <button onclick="save()">Guardar</button>
+    <span id="saved" class="ok"></span>
+    <p class="muted">No introduzcas nunca una frase semilla ni una clave privada.</p>
+  </div>
+
+  <div class="card">
+    <h2>🚀 Empezar a ganar</h2>
+    <p class="muted">Abre las recompensas legítimas disponibles. Las tareas deben completarse manualmente; el panel no usa bots ni auto-clics.</p>
+    <div class="row">
+      <a class="btn" href="https://lightningfaucet.com/earn/" target="_blank" rel="noopener">Empezar a ganar</a>
+      <a class="btn secondary" href="https://lightningfaucet.com/earn/offers/" target="_blank" rel="noopener">Ver ofertas</a>
+      <a class="btn secondary" href="https://lightningfaucet.com/earn/bonuses/" target="_blank" rel="noopener">Bonos gratis</a>
+    </div>
+    <p><small>Lightning Faucet indica que ofrece tareas/ofertas sin depósito y que las recompensas se acreditan después de que el proveedor confirme la tarea. Algunas promociones tienen condiciones de desbloqueo.</small></p>
+  </div>
+
+  <div class="card">
+    <h2>💸 Preparar retiro</h2>
+    <p class="muted">Tu Lightning Address se guarda solo en este navegador. El retiro se realiza desde el proveedor cuando tengas saldo retirable.</p>
+    <button class="secondary" onclick="openWithdraw()">Abrir instrucciones de retiro</button>
+    <div id="withdrawInfo" class="muted" style="margin-top:10px;display:none">
+      En Lightning Faucet, abre Wallet → Withdraw y sigue el flujo Lightning/LNURL que muestre el servicio. No compartas tu frase semilla.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🟢 Estado de la sesión</h2>
+    <div id="status" class="ok">Listo para empezar.</div>
+    <p class="muted">El panel no puede reclamar promociones automáticamente ni simular ganancias. Solo registra pagos/recompensas que realmente hayas recibido.</p>
+  </div>
+
+  <div class="card">
+    <h2>🤖 Recolección automática</h2>
+    <p class="muted">El botón abre automáticamente la página de recompensas. El programa no realiza clics, resuelve captchas ni reclama ofertas en tu nombre.</p>
+    <div class="row">
+      <button onclick="startAutoCollection()">▶️ Iniciar recolección</button>
+      <button class="secondary" onclick="stopAutoCollection()">⏹️ Detener</button>
+    </div>
+    <p id="autoStatus" class="ok">Estado: detenido</p>
+    <small>La automatización de reclamos puede estar prohibida por los proveedores; por eso el botón solo abre la fuente legítima y registra el estado localmente.</small>
+  </div>
+
+  <div class="card">
+    <h2>🟠 Fuentes de recompensa</h2>
+    <div class="source">
+      <div><b>Lightning Faucet — Earn</b><br><small>Spin, scratchcard, microjobs y ofertas de terceros.</small></div>
+      <a class="btn" href="https://lightningfaucet.com/earn/" target="_blank" rel="noopener">Abrir</a>
+    </div>
+    <div class="source">
+      <div><b>Ofertas disponibles</b><br><small>Las recompensas se acreditan cuando el proveedor confirma la tarea.</small></div>
+      <a class="btn secondary" href="https://lightningfaucet.com/earn/offers/" target="_blank" rel="noopener">Ver ofertas</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🔄 Registro automático</h2>
+    <p class="muted">Esta página te lleva a fuentes de recompensas y registra tus ganancias cuando tú confirmes que una recompensa fue acreditada. No falsifica saldos ni pulsa anuncios/tareas automáticamente.</p>
+    <div class="row">
+      <input id="sats" type="number" min="1" placeholder="Satoshis recibidos" style="max-width:230px">
+      <button onclick="addReward()">Registrar recompensa</button>
+      <button class="secondary" onclick="refresh()">Actualizar panel</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⚡ Retiro</h2>
+    <p class="muted">Para retirar, usa la opción de retiro de la plataforma que realmente te haya pagado. Este panel no tiene custodia de tus BTC.</p>
+    <button class="secondary" onclick="copyLn()">Copiar Lightning Address</button>
+    <span id="copymsg" class="ok"></span>
+  </div>
+
+  <div class="card">
+    <h2>📜 Historial</h2>
+    <div id="log" class="log"></div>
+    <br><button class="danger" onclick="clearData()">Borrar datos locales</button>
+  </div>
+</main>
+
+<script>
+const KEY="satcollector_v1";
+function data(){return JSON.parse(localStorage.getItem(KEY)||'{"balance":0,"today":0,"sessions":0,"date":"","lnaddr":"","log":[]}')}
+function saveData(d){localStorage.setItem(KEY,JSON.stringify(d))}
+function openWithdraw(){
+  const el=document.getElementById("withdrawInfo");
+  el.style.display=el.style.display==="none"?"block":"none";
+}
+let autoTimer=null;
+function startAutoCollection(){
+  const status=document.getElementById("autoStatus");
+  status.textContent="Estado: activo — fuente de recompensas abierta.";
+  window.open("https://lightningfaucet.com/earn/","_blank","noopener");
+  if(autoTimer) clearInterval(autoTimer);
+  autoTimer=setInterval(()=>{
+    const d=data();
+    document.getElementById("autoStatus").textContent =
+      "Estado: activo — " + new Date().toLocaleTimeString();
+    if(d.lnaddr) document.getElementById("lnaddr").value=d.lnaddr;
+  },30000);
+}
+function stopAutoCollection(){
+  if(autoTimer) clearInterval(autoTimer);
+  autoTimer=null;
+  document.getElementById("autoStatus").textContent="Estado: detenido";
+}
+function refresh(){
+ let d=data(), now=new Date().toISOString().slice(0,10);
+ if(d.date!==now){d.today=0;d.date=now;saveData(d)}
+ document.getElementById("balance").textContent=d.balance.toLocaleString()+" sats";
+ document.getElementById("today").textContent=d.today.toLocaleString()+" sats";
+ document.getElementById("sessions").textContent=d.sessions.toLocaleString();
+ document.getElementById("lnaddr").value=d.lnaddr||"";
+ document.getElementById("log").innerHTML=d.log.length?d.log.slice().reverse().map(x=>"<div>"+x+"</div>").join(""):"<span class='muted'>Sin movimientos todavía.</span>";
+}
+function save(){
+ let d=data(); d.lnaddr=document.getElementById("lnaddr").value.trim(); saveData(d);
+ document.getElementById("saved").textContent=" Guardado localmente.";
+ setTimeout(()=>document.getElementById("saved").textContent="",1800);
+}
+function addReward(){
+ let n=Number(document.getElementById("sats").value);
+ if(!Number.isFinite(n)||n<=0)return alert("Introduce una cantidad válida.");
+ let d=data(), now=new Date(), day=now.toISOString().slice(0,10);
+ if(d.date!==day){d.today=0;d.date=day}
+ d.balance+=Math.floor(n); d.today+=Math.floor(n); d.sessions++;
+ d.log.push(new Date().toLocaleString()+" — +"+Math.floor(n).toLocaleString()+" sats");
+ saveData(d); document.getElementById("sats").value=""; refresh();
+}
+async function copyLn(){
+ let v=data().lnaddr;
+ if(!v)return alert("Guarda primero tu Lightning Address.");
+ try{await navigator.clipboard.writeText(v);document.getElementById("copymsg").textContent=" Copiado."}
+ catch(e){alert(v)}
+ setTimeout(()=>document.getElementById("copymsg").textContent="",1500);
+}
+function clearData(){if(confirm("¿Borrar todo el historial y saldo registrado en este navegador?")){localStorage.removeItem(KEY);refresh()}}
+refresh();
+setInterval(refresh,30000);
+</script>
+</body>
+</html>
